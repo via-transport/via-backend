@@ -46,7 +46,7 @@ docker run -d --name via-nats -p 4222:4222 -p 8222:8222 nats:2.10 -js
 ```bash
 cd via-backend
 go mod tidy
-go run ./cmd/server
+STORE_BACKEND=nats go run ./cmd/gateway
 ```
 
 ## Environment
