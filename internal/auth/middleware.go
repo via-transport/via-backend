@@ -161,14 +161,14 @@ func Middleware(cfg MiddlewareConfig) func(http.Handler) http.Handler {
 }
 
 // ---------------------------------------------------------------------------
-// JWT validation using self-hosted HMAC-SHA256 tokens (replaces Firebase)
+// JWT validation using self-hosted HMAC-SHA256 tokens.
 // ---------------------------------------------------------------------------
 
 // validateJWT verifies the token signature and extracts identity fields.
 func validateJWT(secret, token string) (Identity, error) {
 	if secret == "" {
 		// Fallback: if no secret configured, decode claims without verification
-		// (backwards compat / dev mode – same as the old Firebase path).
+		// for backwards-compatible local development.
 		return decodeJWTClaimsUnsafe(token)
 	}
 

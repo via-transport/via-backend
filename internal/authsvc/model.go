@@ -1,6 +1,5 @@
-// Package authsvc provides self-hosted JWT-based authentication.
-// It replaces Firebase Auth with bcrypt password hashing, HMAC-SHA256
-// tokens, and NATS KV user storage.
+// Package authsvc provides self-hosted JWT-based authentication with bcrypt
+// password hashing, HMAC-SHA256 tokens, and NATS KV user storage.
 package authsvc
 
 import "time"

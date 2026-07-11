@@ -2,7 +2,7 @@
 //
 // Architecture:
 //
-//	JWT (Firebase/custom) → auth.Middleware extracts claims → Identity on context
+//	JWT → auth.Middleware extracts claims → Identity on context
 //	→ handler reads Identity → calls auth.Can(identity, action, resource)
 //
 // Roles: owner, admin, driver, passenger, service (machine-to-machine).

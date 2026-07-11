@@ -6,24 +6,87 @@ import (
 )
 
 const (
-	demoPrimaryVehicleID         = "veh_001"
-	demoStandbyVehicleID         = "veh_002"
-	demoDriverID                 = "drv_001"
-	demoPrimaryVehicleRegNo      = "ND-4521"
-	demoPrimaryVehicleType       = "bus"
-	demoPrimaryVehicleService    = "school_transport"
-	demoPrimaryVehicleStatus     = "en_route"
-	demoPrimaryVehicleStatusNote = "Running on schedule"
-	demoPrimaryRouteID           = "route_010"
-	demoStandbyVehicleRegNo      = "CB-2408"
-	demoStandbyVehicleType       = "van"
-	demoStandbyVehicleService    = "corporate_shuttle"
-	demoStandbyVehicleStatus     = "on_time"
-	demoStandbyVehicleStatusNote = "Standby vehicle ready"
-	demoStandbyRouteID           = "route_204"
-	demoDriverName               = "Kamal Perera Prime"
-	demoDriverEmail              = "kamal.perera@via.local"
-	demoDriverPhone              = "+94770001122"
+	// Demo fleet ID - matches the test-fleet used by admin app
+	demoFleetID = "test-fleet"
+
+	// Driver IDs
+	demoDriver1 = "drv_001"
+	demoDriver2 = "drv_002"
+	demoDriver3 = "drv_003"
+	demoDriver4 = "drv_004"
+	demoDriver5 = "drv_005"
+
+	// Vehicle IDs
+	demoVehicle1 = "veh_001"
+	demoVehicle2 = "veh_002"
+	demoVehicle3 = "veh_003"
+	demoVehicle4 = "veh_004"
+	demoVehicle5 = "veh_005"
+	demoVehicle6 = "veh_006"
+
+	// Vehicle 1 - MX-4821, Elena Marín
+	vehicle1RegNo      = "MX-4821"
+	vehicle1Type       = "bus"
+	vehicle1Service    = "school_transport"
+	vehicle1Status     = "on_time"
+	vehicle1StatusNote = "Running on schedule"
+	vehicle1RouteID    = "Av. Reforma 210"
+	vehicle1Nickname   = "Sprinter 314"
+	driver1Name        = "Elena Marín"
+	driver1Phone       = "+94 77 111 2233"
+
+	// Vehicle 2 - MX-7710, Carlos Rodríguez (breakdown)
+	vehicle2RegNo      = "MX-7710"
+	vehicle2Type       = "bus"
+	vehicle2Service    = "corporate_shuttle"
+	vehicle2Status     = "breakdown"
+	vehicle2StatusNote = "In maintenance"
+	vehicle2RouteID    = "Central Workshop"
+	vehicle2Nickname   = "TransMilenio 42"
+	driver2Name        = "Carlos Rodríguez"
+	driver2Phone       = "+94 76 112 4400"
+
+	// Vehicle 3 - MX-3392, Ana Gómez
+	vehicle3RegNo      = "MX-3392"
+	vehicle3Type       = "bus"
+	vehicle3Service    = "school_transport"
+	vehicle3Status     = "en_route"
+	vehicle3StatusNote = "On time"
+	vehicle3RouteID    = "Calle 100"
+	vehicle3Nickname   = "Express 7"
+	driver3Name        = "Ana Gómez"
+	driver3Phone       = "+94 72 333 4455"
+
+	// Vehicle 4 - MX-1105, Luis Hernández (delayed)
+	vehicle4RegNo      = "MX-1105"
+	vehicle4Type       = "van"
+	vehicle4Service    = "corporate_shuttle"
+	vehicle4Status     = "delayed"
+	vehicle4StatusNote = "Traffic delay"
+	vehicle4RouteID    = "Zona T"
+	vehicle4Nickname   = "City Link"
+	driver4Name        = "Luis Hernández"
+	driver4Phone       = "+94 71 555 6677"
+
+	// Vehicle 5 - MX-9920, María López
+	vehicle5RegNo      = "MX-9920"
+	vehicle5Type       = "bus"
+	vehicle5Service    = "school_transport"
+	vehicle5Status     = "on_time"
+	vehicle5StatusNote = "All systems normal"
+	vehicle5RouteID    = "Suba Centro"
+	vehicle5Nickname   = "Route Master"
+	driver5Name        = "María López"
+	driver5Phone       = "+94 75 888 9900"
+
+	// Vehicle 6 - MX-5544, Depot One (out of service, no driver)
+	vehicle6RegNo      = "MX-5544"
+	vehicle6Type       = "van"
+	vehicle6Service    = "corporate_shuttle"
+	vehicle6Status     = "out_of_service"
+	vehicle6StatusNote = "Awaiting maintenance"
+	vehicle6RouteID    = ""
+	vehicle6Nickname   = "Depot One"
 )
 
 // EnsureDemoFleet provisions a stable demo fleet in the backend so all apps
@@ -35,15 +98,46 @@ func EnsureDemoFleet(ctx context.Context, store FleetStore, fleetID string) erro
 
 	now := time.Now().UTC()
 
-	if _, err := ensureDemoDriver(ctx, store, fleetID, now); err != nil {
+	// Create demo drivers
+	if _, err := ensureDemoDriver(ctx, store, fleetID, demoDriver1, driver1Name, now); err != nil {
+		return err
+	}
+	if _, err := ensureDemoDriver(ctx, store, fleetID, demoDriver2, driver2Name, now); err != nil {
+		return err
+	}
+	if _, err := ensureDemoDriver(ctx, store, fleetID, demoDriver3, driver3Name, now); err != nil {
+		return err
+	}
+	if _, err := ensureDemoDriver(ctx, store, fleetID, demoDriver4, driver4Name, now); err != nil {
+		return err
+	}
+	if _, err := ensureDemoDriver(ctx, store, fleetID, demoDriver5, driver5Name, now); err != nil {
 		return err
 	}
 
-	if err := ensurePrimaryDemoVehicle(ctx, store, fleetID, now); err != nil {
+	// Create demo vehicles
+	if err := ensureDemoVehicle(ctx, store, fleetID, demoVehicle1, vehicle1RegNo, vehicle1Type, vehicle1Service,
+		vehicle1Status, vehicle1StatusNote, vehicle1RouteID, vehicle1Nickname, demoDriver1, driver1Name, driver1Phone, now); err != nil {
 		return err
 	}
-
-	if err := ensureStandbyDemoVehicle(ctx, store, fleetID, now); err != nil {
+	if err := ensureDemoVehicle(ctx, store, fleetID, demoVehicle2, vehicle2RegNo, vehicle2Type, vehicle2Service,
+		vehicle2Status, vehicle2StatusNote, vehicle2RouteID, vehicle2Nickname, demoDriver2, driver2Name, driver2Phone, now); err != nil {
+		return err
+	}
+	if err := ensureDemoVehicle(ctx, store, fleetID, demoVehicle3, vehicle3RegNo, vehicle3Type, vehicle3Service,
+		vehicle3Status, vehicle3StatusNote, vehicle3RouteID, vehicle3Nickname, demoDriver3, driver3Name, driver3Phone, now); err != nil {
+		return err
+	}
+	if err := ensureDemoVehicle(ctx, store, fleetID, demoVehicle4, vehicle4RegNo, vehicle4Type, vehicle4Service,
+		vehicle4Status, vehicle4StatusNote, vehicle4RouteID, vehicle4Nickname, demoDriver4, driver4Name, driver4Phone, now); err != nil {
+		return err
+	}
+	if err := ensureDemoVehicle(ctx, store, fleetID, demoVehicle5, vehicle5RegNo, vehicle5Type, vehicle5Service,
+		vehicle5Status, vehicle5StatusNote, vehicle5RouteID, vehicle5Nickname, demoDriver5, driver5Name, driver5Phone, now); err != nil {
+		return err
+	}
+	if err := ensureDemoVehicle(ctx, store, fleetID, demoVehicle6, vehicle6RegNo, vehicle6Type, vehicle6Service,
+		vehicle6Status, vehicle6StatusNote, vehicle6RouteID, vehicle6Nickname, "", "", "", now); err != nil {
 		return err
 	}
 
@@ -54,15 +148,15 @@ func ensureDemoDriver(
 	ctx context.Context,
 	store FleetStore,
 	fleetID string,
+	driverID string,
+	driverName string,
 	now time.Time,
 ) (*Driver, error) {
-	driver, err := store.GetDriver(ctx, fleetID, demoDriverID)
+	driver, err := store.GetDriver(ctx, fleetID, driverID)
 	if err != nil {
 		driver = &Driver{
-			ID:                 demoDriverID,
-			Email:              demoDriverEmail,
-			FullName:           demoDriverName,
-			Phone:              demoDriverPhone,
+			ID:                 driverID,
+			FullName:           driverName,
 			FleetID:            fleetID,
 			AssignedVehicleIDs: []string{},
 			IsActive:           true,
@@ -76,24 +170,12 @@ func ensureDemoDriver(
 	}
 
 	changed := false
-	if driver.Email != demoDriverEmail {
-		driver.Email = demoDriverEmail
-		changed = true
-	}
-	if driver.FullName != demoDriverName {
-		driver.FullName = demoDriverName
-		changed = true
-	}
-	if driver.Phone != demoDriverPhone {
-		driver.Phone = demoDriverPhone
+	if driver.FullName != driverName {
+		driver.FullName = driverName
 		changed = true
 	}
 	if !driver.IsActive {
 		driver.IsActive = true
-		changed = true
-	}
-	if len(driver.AssignedVehicleIDs) != 0 {
-		driver.AssignedVehicleIDs = []string{}
 		changed = true
 	}
 
@@ -110,33 +192,59 @@ func ensureDemoDriver(
 	return driver, nil
 }
 
-func ensurePrimaryDemoVehicle(
+func ensureDemoVehicle(
 	ctx context.Context,
 	store FleetStore,
 	fleetID string,
+	vehicleID string,
+	regNo string,
+	vehicleType string,
+	serviceType string,
+	status string,
+	statusNote string,
+	routeID string,
+	nickname string,
+	driverID string,
+	driverName string,
+	driverPhone string,
 	now time.Time,
 ) error {
-	vehicle, err := store.GetVehicle(ctx, fleetID, demoPrimaryVehicleID)
+	vehicle, err := store.GetVehicle(ctx, fleetID, vehicleID)
 	if err != nil {
+		// Determine capacity based on vehicle type
+		capacity := 45
+		if vehicleType == "van" {
+			capacity = 18
+		}
+
+		// Determine location based on vehicle status
+		var lat, lng, heading, speed float64
+		lat, lng, heading, speed = 6.9271, 79.8612, 90, 35
+		if status == "breakdown" || status == "out_of_service" {
+			lat, lng, heading, speed = 6.9102, 79.8848, 180, 0
+		} else if status == "delayed" {
+			lat, lng, heading, speed = 6.9150, 79.8700, 270, 15
+		}
+
 		vehicle = &Vehicle{
-			ID:                 demoPrimaryVehicleID,
-			RegistrationNumber: demoPrimaryVehicleRegNo,
-			Type:               demoPrimaryVehicleType,
-			ServiceType:        demoPrimaryVehicleService,
+			ID:                 vehicleID,
+			RegistrationNumber: regNo,
+			Type:               vehicleType,
+			ServiceType:        serviceType,
 			IsActive:           true,
-			Status:             demoPrimaryVehicleStatus,
-			StatusMessage:      demoPrimaryVehicleStatusNote,
-			CurrentRouteID:     demoPrimaryRouteID,
-			DriverID:           "",
-			DriverName:         "",
-			DriverPhone:        "",
+			Status:             status,
+			StatusMessage:      statusNote,
+			CurrentRouteID:     routeID,
+			DriverID:           driverID,
+			DriverName:         driverName,
+			DriverPhone:        driverPhone,
 			FleetID:            fleetID,
-			Capacity:           45,
+			Capacity:           capacity,
 			CurrentLocation: &VehicleLocation{
-				Latitude:  6.9271,
-				Longitude: 79.8612,
-				Heading:   90,
-				Speed:     38,
+				Latitude:  lat,
+				Longitude: lng,
+				Heading:   heading,
+				Speed:     speed,
 				Timestamp: now,
 			},
 			LastUpdated: now,
@@ -146,156 +254,44 @@ func ensurePrimaryDemoVehicle(
 	}
 
 	changed := false
-	if vehicle.RegistrationNumber == "" {
-		vehicle.RegistrationNumber = demoPrimaryVehicleRegNo
+	if vehicle.RegistrationNumber != regNo {
+		vehicle.RegistrationNumber = regNo
 		changed = true
 	}
-	if vehicle.Type == "" {
-		vehicle.Type = demoPrimaryVehicleType
+	if vehicle.Type != vehicleType {
+		vehicle.Type = vehicleType
 		changed = true
 	}
-	if shouldNormalizeServiceType(vehicle.ServiceType, demoPrimaryVehicleService, "school") {
-		vehicle.ServiceType = demoPrimaryVehicleService
+	if vehicle.ServiceType != serviceType {
+		vehicle.ServiceType = serviceType
 		changed = true
 	}
-	if vehicle.Status == "" {
-		vehicle.Status = demoPrimaryVehicleStatus
+	if vehicle.Status != status {
+		vehicle.Status = status
 		changed = true
 	}
-	if vehicle.StatusMessage == "" {
-		vehicle.StatusMessage = demoPrimaryVehicleStatusNote
+	if vehicle.StatusMessage != statusNote {
+		vehicle.StatusMessage = statusNote
 		changed = true
 	}
-	if vehicle.CurrentRouteID == "" {
-		vehicle.CurrentRouteID = demoPrimaryRouteID
+	if vehicle.CurrentRouteID != routeID {
+		vehicle.CurrentRouteID = routeID
 		changed = true
 	}
-	if !vehicle.IsActive {
-		vehicle.IsActive = true
+	if vehicle.DriverID != driverID {
+		vehicle.DriverID = driverID
 		changed = true
 	}
-	if vehicle.Capacity <= 0 {
-		vehicle.Capacity = 45
+	if vehicle.DriverName != driverName {
+		vehicle.DriverName = driverName
 		changed = true
 	}
-	if vehicle.CurrentLocation == nil {
-		vehicle.CurrentLocation = &VehicleLocation{
-			Latitude:  6.9271,
-			Longitude: 79.8612,
-			Heading:   90,
-			Speed:     38,
-			Timestamp: now,
-		}
-		changed = true
-	}
-	if vehicle.DriverID != "" || vehicle.DriverName != "" || vehicle.DriverPhone != "" {
-		vehicle.DriverID = ""
-		vehicle.DriverName = ""
-		vehicle.DriverPhone = ""
-		changed = true
-	}
-
-	if changed {
-		if vehicle.CreatedAt.IsZero() {
-			vehicle.CreatedAt = now
-		}
-		vehicle.LastUpdated = now
-		return store.PutVehicle(ctx, vehicle)
-	}
-
-	return nil
-}
-
-func ensureStandbyDemoVehicle(
-	ctx context.Context,
-	store FleetStore,
-	fleetID string,
-	now time.Time,
-) error {
-	vehicle, err := store.GetVehicle(ctx, fleetID, demoStandbyVehicleID)
-	if err != nil {
-		vehicle = &Vehicle{
-			ID:                 demoStandbyVehicleID,
-			RegistrationNumber: demoStandbyVehicleRegNo,
-			Type:               demoStandbyVehicleType,
-			ServiceType:        demoStandbyVehicleService,
-			IsActive:           true,
-			Status:             demoStandbyVehicleStatus,
-			StatusMessage:      demoStandbyVehicleStatusNote,
-			CurrentRouteID:     demoStandbyRouteID,
-			FleetID:            fleetID,
-			Capacity:           18,
-			CurrentLocation: &VehicleLocation{
-				Latitude:  6.9102,
-				Longitude: 79.8848,
-				Heading:   180,
-				Speed:     0,
-				Timestamp: now,
-			},
-			LastUpdated: now,
-			CreatedAt:   now,
-		}
-		return store.PutVehicle(ctx, vehicle)
-	}
-
-	changed := false
-	if vehicle.RegistrationNumber == "" {
-		vehicle.RegistrationNumber = demoStandbyVehicleRegNo
-		changed = true
-	}
-	if vehicle.Type == "" {
-		vehicle.Type = demoStandbyVehicleType
-		changed = true
-	}
-	if shouldNormalizeServiceType(
-		vehicle.ServiceType,
-		demoStandbyVehicleService,
-		"office",
-		"corporate",
-	) {
-		vehicle.ServiceType = demoStandbyVehicleService
-		changed = true
-	}
-	if vehicle.Status == "" {
-		vehicle.Status = demoStandbyVehicleStatus
-		changed = true
-	}
-	if vehicle.StatusMessage == "" {
-		vehicle.StatusMessage = demoStandbyVehicleStatusNote
-		changed = true
-	}
-	if vehicle.CurrentRouteID == "" {
-		vehicle.CurrentRouteID = demoStandbyRouteID
+	if vehicle.DriverPhone != driverPhone {
+		vehicle.DriverPhone = driverPhone
 		changed = true
 	}
 	if !vehicle.IsActive {
 		vehicle.IsActive = true
-		changed = true
-	}
-	if vehicle.Capacity <= 0 {
-		vehicle.Capacity = 18
-		changed = true
-	}
-	if vehicle.CurrentLocation == nil {
-		vehicle.CurrentLocation = &VehicleLocation{
-			Latitude:  6.9102,
-			Longitude: 79.8848,
-			Heading:   180,
-			Speed:     0,
-			Timestamp: now,
-		}
-		changed = true
-	}
-	if vehicle.DriverID != "" || vehicle.DriverName != "" || vehicle.DriverPhone != "" {
-		vehicle.DriverID = ""
-		vehicle.DriverName = ""
-		vehicle.DriverPhone = ""
-		changed = true
-	}
-	if vehicle.DriverID != "" || vehicle.DriverName != "" || vehicle.DriverPhone != "" {
-		vehicle.DriverID = ""
-		vehicle.DriverName = ""
-		vehicle.DriverPhone = ""
 		changed = true
 	}
 
@@ -333,7 +329,9 @@ func pruneDemoFleetEntities(
 	vehicles, err := store.ListVehicles(ctx, fleetID)
 	if err == nil {
 		for _, vehicle := range vehicles {
-			if vehicle.ID == demoPrimaryVehicleID || vehicle.ID == demoStandbyVehicleID {
+			if vehicle.ID == demoVehicle1 || vehicle.ID == demoVehicle2 ||
+				vehicle.ID == demoVehicle3 || vehicle.ID == demoVehicle4 ||
+				vehicle.ID == demoVehicle5 || vehicle.ID == demoVehicle6 {
 				continue
 			}
 			if err := store.DeleteVehicle(ctx, fleetID, vehicle.ID); err != nil {
@@ -345,7 +343,9 @@ func pruneDemoFleetEntities(
 	drivers, err := store.ListDrivers(ctx, fleetID)
 	if err == nil {
 		for _, driver := range drivers {
-			if driver.ID == demoDriverID {
+			if driver.ID == demoDriver1 || driver.ID == demoDriver2 ||
+				driver.ID == demoDriver3 || driver.ID == demoDriver4 ||
+				driver.ID == demoDriver5 {
 				continue
 			}
 			if err := store.DeleteDriver(ctx, fleetID, driver.ID); err != nil {

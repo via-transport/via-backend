@@ -1,5 +1,5 @@
 // Package fleetsvc manages vehicles, drivers, events, and notices.
-// It replaces Firestore collections with NATS KV storage + pub/sub fanout.
+// It stores fleet state in NATS KV and fans out updates through pub/sub.
 package fleetsvc
 
 import (

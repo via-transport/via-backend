@@ -31,18 +31,12 @@ This service is the fleet control plane and realtime gateway for tenant-scoped f
   - suspended tenants are blocked from realtime publish/stream paths
 
 ## Run
-1. Start Firebase emulators (for local app sync without internet access):
-```bash
-cd via-backend
-firebase emulators:start --only firestore,auth
-```
-
-2. Start NATS:
+1. Start NATS:
 ```bash
 docker run -d --name via-nats -p 4222:4222 -p 8222:8222 nats:2.10 -js
 ```
 
-3. Start backend:
+2. Start backend:
 ```bash
 cd via-backend
 go mod tidy
