@@ -21,17 +21,25 @@ import (
 	"via-backend/internal/auth"
 	"via-backend/internal/authsvc"
 	"via-backend/internal/cache"
+	calendarssvc "via-backend/internal/calendarssvc"
+	crewsvc "via-backend/internal/crewsvc"
 	"via-backend/internal/config"
 	"via-backend/internal/database"
 	"via-backend/internal/fleetsvc"
 	"via-backend/internal/logx"
+	vehicledocssvc "via-backend/internal/vehicledocssvc"
 	"via-backend/internal/messaging"
 	"via-backend/internal/notifysvc"
 	"via-backend/internal/opsvc"
 	"via-backend/internal/requestsvc"
+	"via-backend/internal/routesvc"
+	runssvc "via-backend/internal/runssvc"
 	viasentry "via-backend/internal/sentry"
+	maintenancesvc "via-backend/internal/maintenancesvc"
+	vehiclelogssvc "via-backend/internal/vehiclelogssvc"
 	"via-backend/internal/server"
 	"via-backend/internal/service"
+	"via-backend/internal/servicesvc"
 	"via-backend/internal/subsvc"
 	"via-backend/internal/tenantsvc"
 	"via-backend/internal/tracing"
@@ -120,6 +128,14 @@ func main() {
 	var tenantStore tenantsvc.Store
 	var driverRequestStore requestsvc.Store
 	var operationStore opsvc.Store
+	var routeStore *routesvc.PGStore
+	var serviceStore *servicesvc.PGStore
+	var runsStore *runssvc.PGStore
+	var calendarsStore *calendarssvc.PGStore
+	var crewStore *crewsvc.PGStore
+	var vehicleLogsStore *vehiclelogssvc.PGStore
+	var maintenanceStore *maintenancesvc.PGStore
+	var vehicleDocsStore *vehicledocssvc.PGStore
 
 	if cfg.StoreBackend == "nats" {
 		log.Println("[main] store backend: NATS KV")
@@ -192,6 +208,14 @@ func main() {
 		tenantStore = tenantsvc.NewPGStore(pgPool)
 		driverRequestStore = requestsvc.NewPGStore(pgPool)
 		operationStore = opsvc.NewPGStore(pgPool)
+		routeStore = routesvc.NewPGStore(pgPool)
+		serviceStore = servicesvc.NewPGStore(pgPool)
+		runsStore = runssvc.NewPGStore(pgPool)
+		calendarsStore = calendarssvc.NewPGStore(pgPool)
+		crewStore = crewsvc.NewPGStore(pgPool)
+		vehicleLogsStore = vehiclelogssvc.NewPGStore(pgPool)
+		maintenanceStore = maintenancesvc.NewPGStore(pgPool)
+		vehicleDocsStore = vehicledocssvc.NewPGStore(pgPool)
 	}
 
 	tenantPolicy := tenantsvc.NewPolicy(tenantStore)
@@ -280,6 +304,15 @@ func main() {
 		log.Fatalf("[main] subscribe driver requests: %v", err)
 	}
 
+	routesHandler := routesvc.NewHandler(routeStore)
+	servicesHandler := servicesvc.NewHandler(serviceStore)
+	runsHandler := runssvc.NewHandler(runsStore)
+	calendarsHandler := calendarssvc.NewHandler(calendarsStore)
+	crewHandler := crewsvc.NewHandler(crewStore)
+	vehicleLogsHandler := vehiclelogssvc.NewHandler(vehicleLogsStore)
+	maintenanceHandler := maintenancesvc.NewHandler(maintenanceStore)
+	vehicleDocsHandler := vehicledocssvc.NewHandler(vehicleDocsStore)
+
 	// 7. Auth / RBAC
 	authCfg := auth.MiddlewareConfig{
 		Enabled:   cfg.AuthEnabled,
@@ -301,7 +334,7 @@ func main() {
 
 	// 8. HTTP server
 	srv := server.New(cfg, gpsSvc, eventSvc, broker, gpsCache, appCache, authCfg,
-		authHandler, tenantHandler, tenantPolicy, fleetStore, fleetHandler, notifyHandler, opsHandler, requestHandler, subHandler)
+		authHandler, tenantHandler, tenantPolicy, fleetStore, fleetHandler, notifyHandler, opsHandler, requestHandler, routesHandler, servicesHandler, runsHandler, calendarsHandler, crewHandler, vehicleLogsHandler, maintenanceHandler, vehicleDocsHandler, subHandler)
 
 	go func() {
 		if err := srv.Start(); err != nil {
