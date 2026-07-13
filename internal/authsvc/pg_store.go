@@ -266,7 +266,7 @@ func (s *PGStore) scanUser(row pgx.Row) (*User, error) {
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("user not found")
+			return nil, ErrUserNotFound
 		}
 		return nil, fmt.Errorf("scan user: %w", err)
 	}

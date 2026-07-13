@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"via-backend/internal/logx"
 )
 
 type captureUserStore struct {
@@ -16,6 +18,22 @@ type captureUserStore struct {
 	updated      *User
 	usersByID    map[string]*User
 	usersByEmail map[string]*User
+}
+
+type failingUserStore struct {
+	err error
+}
+
+func (s *failingUserStore) CreateUser(context.Context, *User) error { return s.err }
+func (s *failingUserStore) GetUser(context.Context, string) (*User, error) {
+	return nil, s.err
+}
+func (s *failingUserStore) GetUserByEmail(context.Context, string) (*User, error) {
+	return nil, s.err
+}
+func (s *failingUserStore) UpdateUser(context.Context, *User) error { return s.err }
+func (s *failingUserStore) ListUsers(context.Context, string, string) ([]User, error) {
+	return nil, s.err
 }
 
 func newCaptureUserStore(users ...*User) *captureUserStore {
@@ -56,7 +74,7 @@ func (s *captureUserStore) CreateUser(_ context.Context, user *User) error {
 func (s *captureUserStore) GetUser(_ context.Context, userID string) (*User, error) {
 	user, ok := s.usersByID[userID]
 	if !ok {
-		return nil, errors.New("user not found")
+		return nil, ErrUserNotFound
 	}
 	return cloneUser(user), nil
 }
@@ -64,7 +82,7 @@ func (s *captureUserStore) GetUser(_ context.Context, userID string) (*User, err
 func (s *captureUserStore) GetUserByEmail(_ context.Context, email string) (*User, error) {
 	user, ok := s.usersByEmail[normalizeEmail(email)]
 	if !ok {
-		return nil, errors.New("user not found")
+		return nil, ErrUserNotFound
 	}
 	return cloneUser(user), nil
 }
@@ -111,6 +129,66 @@ func cloneGoogleIdentity(identity *GoogleIdentity) *GoogleIdentity {
 	}
 	copy := *identity
 	return &copy
+}
+
+func TestLoginDistinguishesMissingUserFromUnavailableStore(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		store      UserStore
+		wantStatus int
+		wantCode   string
+	}{
+		{
+			name:       "missing account",
+			store:      newCaptureUserStore(),
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   "invalid_credentials",
+		},
+		{
+			name:       "store unavailable",
+			store:      &failingUserStore{err: errors.New("database connection refused")},
+			wantStatus: http.StatusServiceUnavailable,
+			wantCode:   "auth_store_unavailable",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := NewHandler(tt.store, JWTConfig{
+				Secret:     "test-secret",
+				AccessTTL:  time.Hour,
+				RefreshTTL: 24 * time.Hour,
+				Issuer:     "test-suite",
+			})
+			request := httptest.NewRequest(
+				http.MethodPost,
+				"/api/v1/auth/login",
+				strings.NewReader(`{"email":"owner@example.com","password":"secret"}`),
+			)
+			request = request.WithContext(
+				logx.WithRequestID(request.Context(), "request-login-123"),
+			)
+			recorder := httptest.NewRecorder()
+
+			handler.Login(recorder, request)
+
+			if recorder.Code != tt.wantStatus {
+				t.Fatalf("expected status %d, got %d", tt.wantStatus, recorder.Code)
+			}
+			var body map[string]string
+			if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if body["code"] != tt.wantCode {
+				t.Fatalf("expected code %q, got %q", tt.wantCode, body["code"])
+			}
+			if body["request_id"] != "request-login-123" {
+				t.Fatalf("expected request id propagation, got %q", body["request_id"])
+			}
+		})
+	}
 }
 
 type captureOwnerRegistrar struct {

@@ -53,6 +53,9 @@ func (s *Store) CreateUser(ctx context.Context, user *User) error {
 func (s *Store) GetUser(ctx context.Context, userID string) (*User, error) {
 	entry, err := s.users.Get(ctx, userID)
 	if err != nil {
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			return nil, ErrUserNotFound
+		}
 		return nil, fmt.Errorf("user not found: %w", err)
 	}
 	var user User
@@ -67,6 +70,9 @@ func (s *Store) GetUserByEmail(ctx context.Context, email string) (*User, error)
 	emailKey := normalizeEmail(email)
 	entry, err := s.emails.Get(ctx, emailKey)
 	if err != nil {
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			return nil, ErrUserNotFound
+		}
 		return nil, fmt.Errorf("email not found: %w", err)
 	}
 	return s.GetUser(ctx, string(entry.Value()))

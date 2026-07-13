@@ -2,6 +2,7 @@ package authsvc
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"log/slog"
 	"net/http"
@@ -297,14 +298,19 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.store.GetUserByEmail(r.Context(), req.Email)
 	if err != nil {
-		logger.Warn("login rejected", "reason", "invalid_credentials", "email", logx.MaskEmail(req.Email))
-		writeJSON(w, http.StatusUnauthorized, errBody("invalid credentials"))
+		if errors.Is(err, ErrUserNotFound) {
+			logger.Warn("login rejected", "reason", "invalid_credentials", "email", logx.MaskEmail(req.Email))
+			writeAPIError(w, r, http.StatusUnauthorized, "invalid_credentials", "invalid credentials")
+			return
+		}
+		logger.Error("login store unavailable", "email", logx.MaskEmail(req.Email), "error", err)
+		writeAPIError(w, r, http.StatusServiceUnavailable, "auth_store_unavailable", "authentication service unavailable")
 		return
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
 		logger.Warn("login rejected", "reason", "invalid_credentials", "email", logx.MaskEmail(req.Email))
-		writeJSON(w, http.StatusUnauthorized, errBody("invalid credentials"))
+		writeAPIError(w, r, http.StatusUnauthorized, "invalid_credentials", "invalid credentials")
 		return
 	}
 
@@ -652,6 +658,14 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func errBody(msg string) map[string]string {
 	return map[string]string{"error": msg}
+}
+
+func writeAPIError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	writeJSON(w, status, map[string]string{
+		"error":      message,
+		"code":       code,
+		"request_id": logx.RequestID(r.Context()),
+	})
 }
 
 func (h *Handler) issueAuthPair(w http.ResponseWriter, r *http.Request, user *User) {

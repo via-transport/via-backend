@@ -1,6 +1,12 @@
 package authsvc
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrUserNotFound distinguishes a missing account from an unavailable store.
+var ErrUserNotFound = errors.New("user not found")
 
 // UserStore defines the storage interface for user persistence.
 // Implemented by NATSStore (NATS KV) and PGStore (PostgreSQL).
