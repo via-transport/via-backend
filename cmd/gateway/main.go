@@ -234,6 +234,9 @@ func main() {
 		if err := authsvc.EnsureDemoDriver(seedFleetCtx, authStore, cfg.SeedDemoFleetID); err != nil {
 			log.Printf("[main] demo driver seed warning: %v", err)
 		}
+		if err := authsvc.EnsureDemoOwner(seedFleetCtx, authStore, cfg.SeedDemoFleetID); err != nil {
+			log.Printf("[main] demo owner seed warning: %v", err)
+		}
 		seedFleetCancel()
 	}
 
