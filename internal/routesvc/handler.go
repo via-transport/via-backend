@@ -133,12 +133,41 @@ func (h *Handler) CreateRoute(w http.ResponseWriter, r *http.Request) {
 		TotalDistanceKm:          payload.TotalDistanceKm,
 		EstimatedDurationMinutes: payload.EstimatedDurationMinutes,
 	}
+	stopCount := len(payload.Stops)
 	for index, stop := range payload.Stops {
+		kind := strings.TrimSpace(stop.Kind)
+		if kind == "" {
+			switch index {
+			case 0:
+				kind = string(RouteStopKindOrigin)
+			case stopCount - 1:
+				kind = string(RouteStopKindDestination)
+			default:
+				kind = string(RouteStopKindBoardingStop)
+			}
+		}
+
+		allowsBoarding := true
+		if stop.AllowsBoarding != nil {
+			allowsBoarding = *stop.AllowsBoarding
+		} else if kind == string(RouteStopKindDestination) {
+			allowsBoarding = false
+		}
+		allowsAlighting := true
+		if stop.AllowsAlighting != nil {
+			allowsAlighting = *stop.AllowsAlighting
+		} else if kind == string(RouteStopKindOrigin) {
+			allowsAlighting = false
+		}
+
 		route.Stops[index] = RouteStop{
 			ID:                        uuid.NewString(),
 			RouteID:                   route.ID,
 			Name:                      strings.TrimSpace(stop.Name),
 			StopOrder:                 *stop.StopOrder,
+			Kind:                      kind,
+			AllowsBoarding:            allowsBoarding,
+			AllowsAlighting:           allowsAlighting,
 			Latitude:                  stop.Latitude,
 			Longitude:                 stop.Longitude,
 			EstimatedMinutesFromStart: stop.EstimatedMinutesFromStart,
@@ -172,6 +201,9 @@ func writeJSON(w http.ResponseWriter, code int, payload any) {
 type routeStopInput struct {
 	Name                      string   `json:"name"`
 	StopOrder                 *int     `json:"stop_order"`
+	Kind                      string   `json:"kind,omitempty"`
+	AllowsBoarding            *bool    `json:"allows_boarding,omitempty"`
+	AllowsAlighting           *bool    `json:"allows_alighting,omitempty"`
 	Latitude                  *float64 `json:"latitude"`
 	Longitude                 *float64 `json:"longitude"`
 	EstimatedMinutesFromStart *int     `json:"estimated_minutes_from_start"`

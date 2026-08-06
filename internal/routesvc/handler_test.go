@@ -69,6 +69,12 @@ func TestCreateRouteRoundTripsCanonicalPayload(t *testing.T) {
 			t.Fatal("client-owned stop ID was accepted")
 		}
 	}
+	if store.created.Stops[0].Kind != string(RouteStopKindOrigin) || !store.created.Stops[0].AllowsBoarding || store.created.Stops[0].AllowsAlighting {
+		t.Fatalf("expected first stop to infer origin with boarding only, got %#v", store.created.Stops[0])
+	}
+	if store.created.Stops[1].Kind != string(RouteStopKindDestination) || store.created.Stops[1].AllowsBoarding || !store.created.Stops[1].AllowsAlighting {
+		t.Fatalf("expected last stop to infer destination with alighting only, got %#v", store.created.Stops[1])
+	}
 
 	var response Route
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
@@ -77,10 +83,10 @@ func TestCreateRouteRoundTripsCanonicalPayload(t *testing.T) {
 	if response.Name != "Coastal Express" || response.RouteNumber != "R-42" || response.Description != "Morning route" || response.IsActive || len(response.Stops) != 2 {
 		t.Fatalf("response did not round-trip route payload: %#v", response)
 	}
-	if response.Stops[0].Name != "Galle" || response.Stops[0].StopOrder != 0 || response.Stops[0].Latitude == nil || *response.Stops[0].Latitude != 6.0329 || response.Stops[0].EstimatedMinutesFromStart == nil || *response.Stops[0].EstimatedMinutesFromStart != 0 {
+	if response.Stops[0].Name != "Galle" || response.Stops[0].StopOrder != 0 || response.Stops[0].Kind != string(RouteStopKindOrigin) || !response.Stops[0].AllowsBoarding || response.Stops[0].AllowsAlighting || response.Stops[0].Latitude == nil || *response.Stops[0].Latitude != 6.0329 || response.Stops[0].EstimatedMinutesFromStart == nil || *response.Stops[0].EstimatedMinutesFromStart != 0 {
 		t.Fatalf("first stop lost contract fields: %#v", response.Stops[0])
 	}
-	if response.Stops[1].Name != "Matara" || response.Stops[1].StopOrder != 1 || response.Stops[1].Longitude == nil || *response.Stops[1].Longitude != 80.555 || response.Stops[1].EstimatedMinutesFromStart == nil || *response.Stops[1].EstimatedMinutesFromStart != 35 {
+	if response.Stops[1].Name != "Matara" || response.Stops[1].StopOrder != 1 || response.Stops[1].Kind != string(RouteStopKindDestination) || response.Stops[1].AllowsBoarding || !response.Stops[1].AllowsAlighting || response.Stops[1].Longitude == nil || *response.Stops[1].Longitude != 80.555 || response.Stops[1].EstimatedMinutesFromStart == nil || *response.Stops[1].EstimatedMinutesFromStart != 35 {
 		t.Fatalf("second stop lost contract fields: %#v", response.Stops[1])
 	}
 }

@@ -128,10 +128,10 @@ func main() {
 	var tenantStore tenantsvc.Store
 	var driverRequestStore requestsvc.Store
 	var operationStore opsvc.Store
-	var routeStore *routesvc.PGStore
-	var serviceStore *servicesvc.PGStore
-	var runsStore *runssvc.PGStore
-	var calendarsStore *calendarssvc.PGStore
+	var routeStore routesvc.Store
+	var serviceStore servicesvc.Store
+	var runsStore runssvc.Store
+	var calendarsStore calendarssvc.Store
 	var crewStore *crewsvc.PGStore
 	var vehicleLogsStore *vehiclelogssvc.PGStore
 	var maintenanceStore *maintenancesvc.PGStore
@@ -183,6 +183,22 @@ func main() {
 		if err != nil {
 			log.Fatalf("[main] %v", err)
 		}
+		routesKV, err := broker.ProvisionKV("VIA_ROUTES", "Fleet routes")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		servicesKV, err := broker.ProvisionKV("VIA_SERVICES", "Fleet services")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		runsKV, err := broker.ProvisionKV("VIA_SERVICE_RUNS", "Generated service runs")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		calendarsKV, err := broker.ProvisionKV("VIA_CALENDARS", "Fleet calendars")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
 		authStore = authsvc.NewStore(usersKV, emailsKV)
 		fleetStore = fleetsvc.NewStore(vehiclesKV, driversKV, eventsKV, noticesKV, appCache)
 		notifyStore = notifysvc.NewStore(notificationsKV)
@@ -190,6 +206,14 @@ func main() {
 		tenantStore = tenantsvc.NewStore(tenantsKV)
 		driverRequestStore = requestsvc.NewStore(driverRequestsKV)
 		operationStore = opsvc.NewStore(operationsKV)
+		routeStore = routesvc.NewMemoryStore()
+		serviceStore = servicesvc.NewMemoryStore()
+		runsStore = runssvc.NewMemoryStore()
+		calendarsStore = calendarssvc.NewMemoryStore()
+		_ = routesKV
+		_ = servicesKV
+		_ = runsKV
+		_ = calendarsKV
 	} else {
 		log.Println("[main] store backend: PostgreSQL")
 		pgCfg := database.ConfigFromEnv()

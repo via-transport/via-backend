@@ -52,6 +52,7 @@ const (
 	ResourceVehicle   Resource = "vehicle"
 	ResourceDriver    Resource = "driver"
 	ResourceRoute     Resource = "route"
+	ResourceService   Resource = "service"
 	ResourceAnalytics Resource = "analytics"
 	ResourceAdmin     Resource = "admin"
 )
@@ -89,6 +90,9 @@ var rolePermissions = map[Role][]permission{
 		{ActionRead, ResourceRoute},
 		{ActionWrite, ResourceRoute},
 		{ActionDelete, ResourceRoute},
+		{ActionRead, ResourceService},
+		{ActionWrite, ResourceService},
+		{ActionDelete, ResourceService},
 		{ActionRead, ResourceAnalytics},
 		{ActionRead, ResourceAdmin},
 		{ActionWrite, ResourceAdmin},
@@ -108,6 +112,8 @@ var rolePermissions = map[Role][]permission{
 		{ActionWrite, ResourceDriver},
 		{ActionRead, ResourceRoute},
 		{ActionWrite, ResourceRoute},
+		{ActionRead, ResourceService},
+		{ActionWrite, ResourceService},
 		{ActionRead, ResourceAnalytics},
 		{ActionRead, ResourceAdmin},
 	},
@@ -146,6 +152,9 @@ var rolePermissions = map[Role][]permission{
 		{ActionWrite, ResourceDriver},
 		{ActionRead, ResourceRoute},
 		{ActionWrite, ResourceRoute},
+		{ActionRead, ResourceService},
+		{ActionWrite, ResourceService},
+		{ActionDelete, ResourceService},
 		{ActionRead, ResourceAnalytics},
 		{ActionRead, ResourceAdmin},
 		{ActionWrite, ResourceAdmin},

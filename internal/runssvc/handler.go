@@ -11,11 +11,11 @@ import (
 
 // Handler exposes service run HTTP endpoints.
 type Handler struct {
-	store *PGStore
+	store Store
 }
 
 // NewHandler creates service run handlers.
-func NewHandler(store *PGStore) *Handler {
+func NewHandler(store Store) *Handler {
 	return &Handler{store: store}
 }
 

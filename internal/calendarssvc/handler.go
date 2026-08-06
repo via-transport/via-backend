@@ -13,11 +13,11 @@ import (
 
 // Handler exposes calendar HTTP endpoints.
 type Handler struct {
-	store *PGStore
+	store Store
 }
 
 // NewHandler creates calendar handlers.
-func NewHandler(store *PGStore) *Handler {
+func NewHandler(store Store) *Handler {
 	return &Handler{store: store}
 }
 

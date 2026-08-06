@@ -68,8 +68,8 @@ func (s *PGStore) ListRoutes(ctx context.Context, fleetID string) ([]Route, erro
 		routeIndexes[routes[index].ID] = index
 	}
 	stopRows, err := s.pool.Query(ctx, `
-		SELECT id, route_id, name, stop_order, latitude, longitude,
-		       estimated_minutes_from_start, is_active, created_at
+		SELECT id, route_id, name, stop_order, kind, allows_boarding, allows_alighting,
+		       latitude, longitude, estimated_minutes_from_start, is_active, created_at
 		FROM route_stops
 		WHERE route_id = ANY($1) AND is_active = true
 		ORDER BY route_id, stop_order
@@ -86,6 +86,9 @@ func (s *PGStore) ListRoutes(ctx context.Context, fleetID string) ([]Route, erro
 			&stop.RouteID,
 			&stop.Name,
 			&stop.StopOrder,
+			&stop.Kind,
+			&stop.AllowsBoarding,
+			&stop.AllowsAlighting,
 			&stop.Latitude,
 			&stop.Longitude,
 			&stop.EstimatedMinutesFromStart,
@@ -126,19 +129,29 @@ func (s *PGStore) CreateRoute(ctx context.Context, r *Route) error {
 		return classifyCreateRouteError("insert route", err)
 	}
 
+	stopCount := len(r.Stops)
 	for index := range r.Stops {
 		stop := &r.Stops[index]
 		stop.RouteID = r.ID
 		stop.CreatedAt = now
+		if stop.Kind == "" {
+			switch index {
+			case 0:
+				stop.Kind = string(RouteStopKindOrigin)
+			case stopCount - 1:
+				stop.Kind = string(RouteStopKindDestination)
+			default:
+				stop.Kind = string(RouteStopKindBoardingStop)
+			}
+		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO route_stops (
-				id, route_id, name, stop_order, latitude, longitude,
-				estimated_minutes_from_start, is_active, created_at
+				id, route_id, name, stop_order, kind, allows_boarding, allows_alighting,
+				latitude, longitude, estimated_minutes_from_start, is_active, created_at
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		`, stop.ID, stop.RouteID, stop.Name, stop.StopOrder, stop.Latitude,
-			stop.Longitude, stop.EstimatedMinutesFromStart, stop.IsActive,
-			stop.CreatedAt)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		`, stop.ID, stop.RouteID, stop.Name, stop.StopOrder, stop.Kind, stop.AllowsBoarding, stop.AllowsAlighting,
+			stop.Latitude, stop.Longitude, stop.EstimatedMinutesFromStart, stop.IsActive, stop.CreatedAt)
 		if err != nil {
 			return classifyCreateRouteError("insert route stop", err)
 		}

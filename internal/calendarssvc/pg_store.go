@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// PGStore implements calendar storage using PostgreSQL.
+// PGStore implements Store using PostgreSQL.
 type PGStore struct {
 	pool *pgxpool.Pool
 }
@@ -17,6 +17,8 @@ type PGStore struct {
 func NewPGStore(pool *pgxpool.Pool) *PGStore {
 	return &PGStore{pool: pool}
 }
+
+var _ Store = (*PGStore)(nil)
 
 // ListCalendars returns calendars for a fleet plus system-wide defaults.
 func (s *PGStore) ListCalendars(ctx context.Context, fleetID string) ([]Calendar, error) {
