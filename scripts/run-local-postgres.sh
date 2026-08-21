@@ -42,7 +42,11 @@ else
   fi
 fi
 
-export DATABASE_URL
+export PG_HOST="localhost"
+export PG_PORT="$DB_PORT"
+export PG_USER="$DB_USER"
+export PG_PASSWORD="$DB_PASS"
+export PG_DATABASE="$DB_NAME"
 export LISTEN_ADDR=":9090"
 export AUTH_ENABLED="false"
 export STORE_BACKEND="postgres"
@@ -52,5 +56,5 @@ export LOG_LEVEL="info"
 
 cd "$PROJECT_ROOT"
 echo "Starting Via gateway on $LISTEN_ADDR (fleet=$DEMO_FLEET_ID, auth=disabled)"
-echo "Postgres: $DATABASE_URL"
+echo "Postgres: postgres://$PG_USER:$PG_PASSWORD@$PG_HOST:$PG_PORT/$PG_DATABASE"
 go run ./cmd/gateway

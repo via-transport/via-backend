@@ -32,7 +32,12 @@ func (s *PGStore) ListServices(ctx context.Context, fleetID string) ([]Service, 
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, fleet_id, name, service_number, description, calendar_id, subscription_approval_mode,
 		       lifecycle_status, readiness_state, readiness_reasons, is_active,
-		       route_id, start_time, end_time, active_days, effective_from, effective_until, default_vehicle_id,
+		       route_id, to_char(start_time, 'HH24:MI:SS') as start_time,
+		       to_char(end_time, 'HH24:MI:SS') as end_time,
+		       active_days,
+		       to_char(effective_from, 'YYYY-MM-DD') as effective_from,
+		       to_char(effective_until, 'YYYY-MM-DD') as effective_until,
+		       default_vehicle_id,
 		       created_at, updated_at
 		FROM services
 		WHERE fleet_id = $1 AND is_active = true
@@ -73,7 +78,12 @@ func (s *PGStore) GetService(ctx context.Context, serviceID string) (*Service, e
 	row := s.pool.QueryRow(ctx, `
 		SELECT id, fleet_id, name, service_number, description, calendar_id, subscription_approval_mode,
 		       lifecycle_status, readiness_state, readiness_reasons, is_active,
-		       route_id, start_time, end_time, active_days, effective_from, effective_until, default_vehicle_id,
+		       route_id, to_char(start_time, 'HH24:MI:SS') as start_time,
+		       to_char(end_time, 'HH24:MI:SS') as end_time,
+		       active_days,
+		       to_char(effective_from, 'YYYY-MM-DD') as effective_from,
+		       to_char(effective_until, 'YYYY-MM-DD') as effective_until,
+		       default_vehicle_id,
 		       created_at, updated_at
 		FROM services
 		WHERE id = $1 AND is_active = true
@@ -167,7 +177,12 @@ func (s *PGStore) UpdateService(ctx context.Context, serviceID string, req Updat
 		WHERE id = $1 AND is_active = true
 		RETURNING id, fleet_id, name, service_number, description, calendar_id, subscription_approval_mode,
 		          lifecycle_status, readiness_state, readiness_reasons, is_active,
-		          route_id, start_time, end_time, active_days, effective_from, effective_until, default_vehicle_id,
+		          route_id, to_char(start_time, 'HH24:MI:SS') as start_time,
+		          to_char(end_time, 'HH24:MI:SS') as end_time,
+		          active_days,
+		          to_char(effective_from, 'YYYY-MM-DD') as effective_from,
+		          to_char(effective_until, 'YYYY-MM-DD') as effective_until,
+		          default_vehicle_id,
 		          created_at, updated_at
 	`, strings.Join(setParts, ", "))
 
