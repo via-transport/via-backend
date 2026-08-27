@@ -1531,11 +1531,87 @@ func (h *Handler) applyUpdateDriver(
 		}
 	}
 
+	// Rich profile fields sent by the admin app.
+	h.applyOptionalStringField(rawFields, "photo_url", &existing.PhotoURL)
+	h.applyOptionalStringField(rawFields, "license_number", &existing.LicenseNumber)
+	h.applyOptionalTimeField(rawFields, "license_expiry", &existing.LicenseExpiry)
+	h.applyOptionalStringField(rawFields, "district", &existing.District)
+	h.applyOptionalFloatField(rawFields, "rating", &existing.Rating)
+	h.applyOptionalIntField(rawFields, "rating_count", &existing.RatingCount)
+	h.applyOptionalIntField(rawFields, "profile_completion_percentage", &existing.ProfileCompletionPercentage)
+	h.applyOptionalTimeField(rawFields, "joined_date", &existing.JoinedDate)
+	h.applyOptionalIntField(rawFields, "experience_years", &existing.ExperienceYears)
+	h.applyOptionalStringField(rawFields, "preferred_language", &existing.PreferredLanguage)
+	h.applyOptionalTimeField(rawFields, "last_active_at", &existing.LastActiveAt)
+	h.applyOptionalTimeField(rawFields, "last_health_check", &existing.LastHealthCheck)
+	h.applyOptionalStringField(rawFields, "blood_type", &existing.BloodType)
+	h.applyOptionalStringField(rawFields, "medical_conditions", &existing.MedicalConditions)
+	h.applyOptionalStringField(rawFields, "emergency_contact_name", &existing.EmergencyContactName)
+	h.applyOptionalStringField(rawFields, "emergency_contact_phone", &existing.EmergencyContactPhone)
+	h.applyOptionalTimeField(rawFields, "date_of_birth", &existing.DateOfBirth)
+	h.applyOptionalStringField(rawFields, "home_address", &existing.HomeAddress)
+	h.applyOptionalStringField(rawFields, "special_notes", &existing.SpecialNotes)
+
 	existing.UpdatedAt = time.Now().UTC()
 	if err := h.store.PutDriver(ctx, existing); err != nil {
 		return nil, fmt.Errorf("update failed")
 	}
 	return existing, nil
+}
+
+func (h *Handler) applyOptionalStringField(rawFields map[string]json.RawMessage, key string, target *string) {
+	if raw, ok := rawFields[key]; ok {
+		var value *string
+		if err := json.Unmarshal(raw, &value); err == nil {
+			if value == nil {
+				*target = ""
+			} else {
+				*target = *value
+			}
+		}
+	}
+}
+
+func (h *Handler) applyOptionalIntField(rawFields map[string]json.RawMessage, key string, target **int) {
+	if raw, ok := rawFields[key]; ok {
+		var value *int
+		if err := json.Unmarshal(raw, &value); err == nil {
+			if value == nil {
+				*target = nil
+			} else {
+				v := *value
+				*target = &v
+			}
+		}
+	}
+}
+
+func (h *Handler) applyOptionalFloatField(rawFields map[string]json.RawMessage, key string, target **float64) {
+	if raw, ok := rawFields[key]; ok {
+		var value *float64
+		if err := json.Unmarshal(raw, &value); err == nil {
+			if value == nil {
+				*target = nil
+			} else {
+				v := *value
+				*target = &v
+			}
+		}
+	}
+}
+
+func (h *Handler) applyOptionalTimeField(rawFields map[string]json.RawMessage, key string, target **time.Time) {
+	if raw, ok := rawFields[key]; ok {
+		var value *time.Time
+		if err := json.Unmarshal(raw, &value); err == nil {
+			if value == nil {
+				*target = nil
+			} else {
+				v := value.UTC()
+				*target = &v
+			}
+		}
+	}
 }
 
 func (h *Handler) applyDeleteDriver(

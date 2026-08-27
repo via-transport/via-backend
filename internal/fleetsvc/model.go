@@ -62,15 +62,34 @@ type VehicleLocation struct {
 // ---------------------------------------------------------------------------
 
 type Driver struct {
-	ID                 string    `json:"id"`
-	Email              string    `json:"email"`
-	FullName           string    `json:"full_name"`
-	Phone              string    `json:"phone,omitempty"`
-	FleetID            string    `json:"fleet_id"`
-	AssignedVehicleIDs []string  `json:"assigned_vehicle_ids,omitempty"`
-	IsActive           bool      `json:"is_active"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                          string     `json:"id"`
+	Email                       string     `json:"email"`
+	FullName                    string     `json:"full_name"`
+	Phone                       string     `json:"phone,omitempty"`
+	PhotoURL                    string     `json:"photo_url,omitempty"`
+	FleetID                     string     `json:"fleet_id"`
+	AssignedVehicleIDs          []string   `json:"assigned_vehicle_ids,omitempty"`
+	IsActive                    bool       `json:"is_active"`
+	CreatedAt                   time.Time  `json:"created_at"`
+	UpdatedAt                   time.Time  `json:"updated_at"`
+	LicenseNumber               string     `json:"license_number,omitempty"`
+	LicenseExpiry               *time.Time `json:"license_expiry,omitempty"`
+	District                    string     `json:"district,omitempty"`
+	Rating                      *float64   `json:"rating,omitempty"`
+	RatingCount                 *int       `json:"rating_count,omitempty"`
+	ProfileCompletionPercentage *int       `json:"profile_completion_percentage,omitempty"`
+	JoinedDate                  *time.Time `json:"joined_date,omitempty"`
+	ExperienceYears             *int       `json:"experience_years,omitempty"`
+	PreferredLanguage           string     `json:"preferred_language,omitempty"`
+	LastActiveAt                *time.Time `json:"last_active_at,omitempty"`
+	LastHealthCheck             *time.Time `json:"last_health_check,omitempty"`
+	BloodType                   string     `json:"blood_type,omitempty"`
+	MedicalConditions           string     `json:"medical_conditions,omitempty"`
+	EmergencyContactName        string     `json:"emergency_contact_name,omitempty"`
+	EmergencyContactPhone       string     `json:"emergency_contact_phone,omitempty"`
+	DateOfBirth                 *time.Time `json:"date_of_birth,omitempty"`
+	HomeAddress                 string     `json:"home_address,omitempty"`
+	SpecialNotes                string     `json:"special_notes,omitempty"`
 }
 
 // ---------------------------------------------------------------------------

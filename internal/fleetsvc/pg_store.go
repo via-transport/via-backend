@@ -230,15 +230,32 @@ func (s *PGStore) PutDriver(ctx context.Context, d *Driver) error {
 	}
 	userID := strings.TrimSpace(d.ID)
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO driver_profiles (id, user_id, email, full_name, phone, fleet_id, vehicle_id,
-		  assigned_vehicle_ids, is_active, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+		INSERT INTO driver_profiles (
+		  id, user_id, email, full_name, phone, photo_url, fleet_id, vehicle_id,
+		  assigned_vehicle_ids, is_active, created_at, updated_at,
+		  license_number, license_expiry, district, rating, rating_count,
+		  profile_completion_percentage, joined_date, experience_years, preferred_language,
+		  last_active_at, last_health_check, blood_type, medical_conditions,
+		  emergency_contact_name, emergency_contact_phone, date_of_birth,
+		  home_address, special_notes
+		)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
 		ON CONFLICT (id) DO UPDATE SET
-		  user_id=$2, email=$3, full_name=$4, phone=$5, fleet_id=$6,
-		  vehicle_id=$7, assigned_vehicle_ids=$8, is_active=$9, updated_at=$11
+		  user_id=$2, email=$3, full_name=$4, phone=$5, photo_url=$6, fleet_id=$7,
+		  vehicle_id=$8, assigned_vehicle_ids=$9, is_active=$10, updated_at=$12,
+		  license_number=$13, license_expiry=$14, district=$15, rating=$16, rating_count=$17,
+		  profile_completion_percentage=$18, joined_date=$19, experience_years=$20, preferred_language=$21,
+		  last_active_at=$22, last_health_check=$23, blood_type=$24, medical_conditions=$25,
+		  emergency_contact_name=$26, emergency_contact_phone=$27, date_of_birth=$28,
+		  home_address=$29, special_notes=$30
 	`,
-		d.ID, userID, d.Email, d.FullName, d.Phone, d.FleetID, primaryVehicleID,
+		d.ID, userID, d.Email, d.FullName, d.Phone, d.PhotoURL, d.FleetID, primaryVehicleID,
 		vehicleIDs, d.IsActive, d.CreatedAt, d.UpdatedAt,
+		d.LicenseNumber, d.LicenseExpiry, d.District, d.Rating, d.RatingCount,
+		d.ProfileCompletionPercentage, d.JoinedDate, d.ExperienceYears, d.PreferredLanguage,
+		d.LastActiveAt, d.LastHealthCheck, d.BloodType, d.MedicalConditions,
+		d.EmergencyContactName, d.EmergencyContactPhone, d.DateOfBirth,
+		d.HomeAddress, d.SpecialNotes,
 	)
 	return err
 }
@@ -246,12 +263,22 @@ func (s *PGStore) PutDriver(ctx context.Context, d *Driver) error {
 func (s *PGStore) GetDriver(ctx context.Context, fleetID, driverID string) (*Driver, error) {
 	var d Driver
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, email, full_name, phone, fleet_id,
-		       assigned_vehicle_ids, is_active, created_at, updated_at
+		SELECT id, email, full_name, phone, photo_url, fleet_id,
+		       assigned_vehicle_ids, is_active, created_at, updated_at,
+		       license_number, license_expiry, district, rating, rating_count,
+		       profile_completion_percentage, joined_date, experience_years, preferred_language,
+		       last_active_at, last_health_check, blood_type, medical_conditions,
+		       emergency_contact_name, emergency_contact_phone, date_of_birth,
+		       home_address, special_notes
 		FROM driver_profiles WHERE id=$1 AND fleet_id=$2
 	`, driverID, fleetID).Scan(
-		&d.ID, &d.Email, &d.FullName, &d.Phone, &d.FleetID,
+		&d.ID, &d.Email, &d.FullName, &d.Phone, &d.PhotoURL, &d.FleetID,
 		&d.AssignedVehicleIDs, &d.IsActive, &d.CreatedAt, &d.UpdatedAt,
+		&d.LicenseNumber, &d.LicenseExpiry, &d.District, &d.Rating, &d.RatingCount,
+		&d.ProfileCompletionPercentage, &d.JoinedDate, &d.ExperienceYears, &d.PreferredLanguage,
+		&d.LastActiveAt, &d.LastHealthCheck, &d.BloodType, &d.MedicalConditions,
+		&d.EmergencyContactName, &d.EmergencyContactPhone, &d.DateOfBirth,
+		&d.HomeAddress, &d.SpecialNotes,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -274,8 +301,13 @@ func (s *PGStore) DeleteDriver(ctx context.Context, fleetID, driverID string) er
 }
 
 func (s *PGStore) ListDrivers(ctx context.Context, fleetID string) ([]Driver, error) {
-	query := `SELECT id, email, full_name, phone, fleet_id,
-	                  assigned_vehicle_ids, is_active, created_at, updated_at
+	query := `SELECT id, email, full_name, phone, photo_url, fleet_id,
+	                  assigned_vehicle_ids, is_active, created_at, updated_at,
+	                  license_number, license_expiry, district, rating, rating_count,
+	                  profile_completion_percentage, joined_date, experience_years, preferred_language,
+	                  last_active_at, last_health_check, blood_type, medical_conditions,
+	                  emergency_contact_name, emergency_contact_phone, date_of_birth,
+	                  home_address, special_notes
 	           FROM driver_profiles`
 	args := []interface{}{}
 	if fleetID != "" {
@@ -293,8 +325,13 @@ func (s *PGStore) ListDrivers(ctx context.Context, fleetID string) ([]Driver, er
 	for rows.Next() {
 		var d Driver
 		if err := rows.Scan(
-			&d.ID, &d.Email, &d.FullName, &d.Phone, &d.FleetID,
+			&d.ID, &d.Email, &d.FullName, &d.Phone, &d.PhotoURL, &d.FleetID,
 			&d.AssignedVehicleIDs, &d.IsActive, &d.CreatedAt, &d.UpdatedAt,
+			&d.LicenseNumber, &d.LicenseExpiry, &d.District, &d.Rating, &d.RatingCount,
+			&d.ProfileCompletionPercentage, &d.JoinedDate, &d.ExperienceYears, &d.PreferredLanguage,
+			&d.LastActiveAt, &d.LastHealthCheck, &d.BloodType, &d.MedicalConditions,
+			&d.EmergencyContactName, &d.EmergencyContactPhone, &d.DateOfBirth,
+			&d.HomeAddress, &d.SpecialNotes,
 		); err != nil {
 			return nil, err
 		}

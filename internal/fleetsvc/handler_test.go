@@ -178,6 +178,42 @@ func cloneTestDriver(d *Driver) *Driver {
 	if d.AssignedVehicleIDs != nil {
 		copy.AssignedVehicleIDs = append([]string(nil), d.AssignedVehicleIDs...)
 	}
+	if d.LicenseExpiry != nil {
+		licenseExpiry := *d.LicenseExpiry
+		copy.LicenseExpiry = &licenseExpiry
+	}
+	if d.Rating != nil {
+		rating := *d.Rating
+		copy.Rating = &rating
+	}
+	if d.RatingCount != nil {
+		ratingCount := *d.RatingCount
+		copy.RatingCount = &ratingCount
+	}
+	if d.ProfileCompletionPercentage != nil {
+		profileCompletionPercentage := *d.ProfileCompletionPercentage
+		copy.ProfileCompletionPercentage = &profileCompletionPercentage
+	}
+	if d.JoinedDate != nil {
+		joinedDate := *d.JoinedDate
+		copy.JoinedDate = &joinedDate
+	}
+	if d.ExperienceYears != nil {
+		experienceYears := *d.ExperienceYears
+		copy.ExperienceYears = &experienceYears
+	}
+	if d.LastActiveAt != nil {
+		lastActiveAt := *d.LastActiveAt
+		copy.LastActiveAt = &lastActiveAt
+	}
+	if d.LastHealthCheck != nil {
+		lastHealthCheck := *d.LastHealthCheck
+		copy.LastHealthCheck = &lastHealthCheck
+	}
+	if d.DateOfBirth != nil {
+		dateOfBirth := *d.DateOfBirth
+		copy.DateOfBirth = &dateOfBirth
+	}
 	return &copy
 }
 
@@ -895,5 +931,137 @@ func TestApplyUnassignDriverDriverInitiatedNotifiesFleetManagers(t *testing.T) {
 	}
 	if !foundOwnerNotification {
 		t.Fatalf("expected owner notification for vehicle revocation, got %#v", notifStore.items)
+	}
+}
+
+func TestApplyUpdateDriverUpdatesRichProfileFields(t *testing.T) {
+	t.Parallel()
+
+	store := newHandlerTestStore()
+	now := time.Now().UTC()
+	licenseExpiry := time.Date(2028, 8, 27, 0, 0, 0, 0, time.UTC)
+	joinedDate := time.Date(2023, 8, 27, 0, 0, 0, 0, time.UTC)
+	lastActiveAt := time.Date(2026, 8, 27, 22, 0, 0, 0, time.UTC)
+	lastHealthCheck := time.Date(2026, 6, 27, 0, 0, 0, 0, time.UTC)
+	dateOfBirth := time.Date(1996, 8, 27, 0, 0, 0, 0, time.UTC)
+	rating := 4.5
+	ratingCount := 48
+	profileCompletion := 85
+	experienceYears := 8
+
+	store.drivers[store.driverKey("fleet-1", "driver-1")] = &Driver{
+		ID:        "driver-1",
+		FleetID:   "fleet-1",
+		FullName:  "Driver One",
+		Email:     "driver.one@via.local",
+		IsActive:  true,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+
+	handler := &Handler{store: store}
+
+	rawFields := map[string]json.RawMessage{
+		"full_name":                     json.RawMessage(`"Updated Driver"`),
+		"email":                       json.RawMessage(`"updated@via.local"`),
+		"phone":                       json.RawMessage(`"+94 77 999 8888"`),
+		"license_number":              json.RawMessage(`"B-1234567"`),
+		"license_expiry":              json.RawMessage(`"` + licenseExpiry.Format(time.RFC3339) + `"`),
+		"district":                    json.RawMessage(`"Colombo City"`),
+		"rating":                      json.RawMessage(`4.5`),
+		"rating_count":                json.RawMessage(`48`),
+		"profile_completion_percentage": json.RawMessage(`85`),
+		"joined_date":                 json.RawMessage(`"` + joinedDate.Format(time.RFC3339) + `"`),
+		"experience_years":            json.RawMessage(`8`),
+		"preferred_language":          json.RawMessage(`"English / Sinhala"`),
+		"last_active_at":              json.RawMessage(`"` + lastActiveAt.Format(time.RFC3339) + `"`),
+		"last_health_check":           json.RawMessage(`"` + lastHealthCheck.Format(time.RFC3339) + `"`),
+		"blood_type":                  json.RawMessage(`"A+"`),
+		"medical_conditions":          json.RawMessage(`"None"`),
+		"emergency_contact_name":      json.RawMessage(`"Emergency Contact"`),
+		"emergency_contact_phone":     json.RawMessage(`"0712345678"`),
+		"date_of_birth":               json.RawMessage(`"` + dateOfBirth.Format(time.RFC3339) + `"`),
+		"home_address":                json.RawMessage(`"12 Lotus Road, Colombo 01"`),
+		"special_notes":               json.RawMessage(`"Experienced with night shifts."`),
+	}
+
+	updated, err := handler.applyUpdateDriver(context.Background(), "driver-1", "fleet-1", rawFields)
+	if err != nil {
+		t.Fatalf("applyUpdateDriver returned error: %v", err)
+	}
+
+	if updated.FullName != "Updated Driver" {
+		t.Fatalf("expected full_name update, got %q", updated.FullName)
+	}
+	if updated.Email != "updated@via.local" {
+		t.Fatalf("expected email update, got %q", updated.Email)
+	}
+	if updated.Phone != "+94 77 999 8888" {
+		t.Fatalf("expected phone update, got %q", updated.Phone)
+	}
+	if updated.LicenseNumber != "B-1234567" {
+		t.Fatalf("expected license_number update, got %q", updated.LicenseNumber)
+	}
+	if updated.LicenseExpiry == nil || !updated.LicenseExpiry.Equal(licenseExpiry) {
+		t.Fatalf("expected license_expiry update, got %v", updated.LicenseExpiry)
+	}
+	if updated.District != "Colombo City" {
+		t.Fatalf("expected district update, got %q", updated.District)
+	}
+	if updated.Rating == nil || *updated.Rating != rating {
+		t.Fatalf("expected rating update, got %v", updated.Rating)
+	}
+	if updated.RatingCount == nil || *updated.RatingCount != ratingCount {
+		t.Fatalf("expected rating_count update, got %v", updated.RatingCount)
+	}
+	if updated.ProfileCompletionPercentage == nil || *updated.ProfileCompletionPercentage != profileCompletion {
+		t.Fatalf("expected profile_completion_percentage update, got %v", updated.ProfileCompletionPercentage)
+	}
+	if updated.JoinedDate == nil || !updated.JoinedDate.Equal(joinedDate) {
+		t.Fatalf("expected joined_date update, got %v", updated.JoinedDate)
+	}
+	if updated.ExperienceYears == nil || *updated.ExperienceYears != experienceYears {
+		t.Fatalf("expected experience_years update, got %v", updated.ExperienceYears)
+	}
+	if updated.PreferredLanguage != "English / Sinhala" {
+		t.Fatalf("expected preferred_language update, got %q", updated.PreferredLanguage)
+	}
+	if updated.LastActiveAt == nil || !updated.LastActiveAt.Equal(lastActiveAt) {
+		t.Fatalf("expected last_active_at update, got %v", updated.LastActiveAt)
+	}
+	if updated.LastHealthCheck == nil || !updated.LastHealthCheck.Equal(lastHealthCheck) {
+		t.Fatalf("expected last_health_check update, got %v", updated.LastHealthCheck)
+	}
+	if updated.BloodType != "A+" {
+		t.Fatalf("expected blood_type update, got %q", updated.BloodType)
+	}
+	if updated.MedicalConditions != "None" {
+		t.Fatalf("expected medical_conditions update, got %q", updated.MedicalConditions)
+	}
+	if updated.EmergencyContactName != "Emergency Contact" {
+		t.Fatalf("expected emergency_contact_name update, got %q", updated.EmergencyContactName)
+	}
+	if updated.EmergencyContactPhone != "0712345678" {
+		t.Fatalf("expected emergency_contact_phone update, got %q", updated.EmergencyContactPhone)
+	}
+	if updated.DateOfBirth == nil || !updated.DateOfBirth.Equal(dateOfBirth) {
+		t.Fatalf("expected date_of_birth update, got %v", updated.DateOfBirth)
+	}
+	if updated.HomeAddress != "12 Lotus Road, Colombo 01" {
+		t.Fatalf("expected home_address update, got %q", updated.HomeAddress)
+	}
+	if updated.SpecialNotes != "Experienced with night shifts." {
+		t.Fatalf("expected special_notes update, got %q", updated.SpecialNotes)
+	}
+
+	stored, err := store.GetDriver(context.Background(), "fleet-1", "driver-1")
+	if err != nil {
+		t.Fatalf("GetDriver: %v", err)
+	}
+	if stored.FullName != "Updated Driver" {
+		t.Fatalf("expected stored full_name update, got %q", stored.FullName)
+	}
+	if stored.ExperienceYears == nil || *stored.ExperienceYears != experienceYears {
+		t.Fatalf("expected stored experience_years update, got %v", stored.ExperienceYears)
 	}
 }
