@@ -2,6 +2,8 @@
 /gateway
 /main
 /server
+/logs/
+.run-logs/
 
 # macOS
 .DS_Store

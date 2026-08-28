@@ -26,9 +26,15 @@ type Config struct {
 	GPSRawStreamName string
 	GPSRawMaxAge     time.Duration
 
+	// JetStream – bounded replay window for realtime events
+	EventReplayStreamName string
+	EventReplayMaxAge     time.Duration
+
 	// JetStream – GPS_SNAPSHOT KV
-	GPSSnapshotBucket  string
-	GPSSnapshotHistory int
+	GPSSnapshotBucket   string
+	GPSSnapshotHistory  int
+	EventSnapshotBucket string
+	SnapshotMaxAge      time.Duration
 
 	// GPS filtering (raw → live)
 	GPSLiveMinDistance float64       // metres
@@ -70,6 +76,9 @@ type Config struct {
 	JWTRefreshTTL time.Duration
 	JWTIssuer     string
 
+	// Google auth
+	GoogleAuthClientIDs string
+
 	// Store backend: "postgres" or "nats" (default postgres)
 	StoreBackend string
 
@@ -98,10 +107,14 @@ func Load() Config {
 		NATSReconnectWait: envDur("NATS_RECONNECT_WAIT", 2*time.Second),
 
 		// JetStream
-		GPSRawStreamName:   envStr("GPS_RAW_STREAM", "GPS_RAW"),
-		GPSRawMaxAge:       envDur("GPS_RAW_MAX_AGE", 24*time.Hour),
-		GPSSnapshotBucket:  envStr("GPS_SNAPSHOT_BUCKET", "GPS_SNAPSHOT"),
-		GPSSnapshotHistory: envInt("GPS_SNAPSHOT_HISTORY", 1),
+		GPSRawStreamName:      envStr("GPS_RAW_STREAM", "GPS_RAW"),
+		GPSRawMaxAge:          envDur("GPS_RAW_MAX_AGE", 24*time.Hour),
+		EventReplayStreamName: envStr("EVENT_REPLAY_STREAM", "EVENT_WINDOW"),
+		EventReplayMaxAge:     envDur("EVENT_REPLAY_MAX_AGE", 24*time.Hour),
+		GPSSnapshotBucket:     envStr("GPS_SNAPSHOT_BUCKET", "GPS_SNAPSHOT"),
+		GPSSnapshotHistory:    envInt("GPS_SNAPSHOT_HISTORY", 1),
+		EventSnapshotBucket:   envStr("EVENT_SNAPSHOT_BUCKET", "EVENT_SNAPSHOT"),
+		SnapshotMaxAge:        envDur("REALTIME_SNAPSHOT_MAX_AGE", 30*24*time.Hour),
 
 		// GPS filtering
 		GPSLiveMinDistance: envFloat("GPS_LIVE_MIN_DISTANCE_M", 10.0),
@@ -140,6 +153,9 @@ func Load() Config {
 		JWTAccessTTL:  envDur("JWT_ACCESS_TTL", 1*time.Hour),
 		JWTRefreshTTL: envDur("JWT_REFRESH_TTL", 7*24*time.Hour),
 		JWTIssuer:     envStr("JWT_ISSUER", "via-backend"),
+
+		// Google auth
+		GoogleAuthClientIDs: envStr("GOOGLE_AUTH_CLIENT_IDS", ""),
 
 		// Store
 		StoreBackend: envStr("STORE_BACKEND", "postgres"),

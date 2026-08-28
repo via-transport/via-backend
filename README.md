@@ -19,6 +19,9 @@ This service is the fleet control plane and realtime gateway for tenant-scoped f
   - Topic selection: `topic=gps` (default), `topic=trip`, `topic=ops`, or `topic=events`
 - Also exposes a spec-aligned vehicle stream route:
   - `GET /api/v1/vehicles/{id}/stream?fleet_id=<tenant>`
+- Ships with an OpenAPI spec and docs page:
+  - `GET /openapi.yaml`
+  - `GET /docs`
 - Enforces backend-side quotas:
   - location publish minimum interval (default `3s`)
   - event publish hourly cap (default `30/hour`)
@@ -28,27 +31,28 @@ This service is the fleet control plane and realtime gateway for tenant-scoped f
   - suspended tenants are blocked from realtime publish/stream paths
 
 ## Run
-1. Start Firebase emulators (for local app sync without internet access):
-```bash
-cd via-backend
-firebase emulators:start --only firestore,auth
-```
-
-2. Start NATS:
+1. Start NATS:
 ```bash
 docker run -d --name via-nats -p 4222:4222 -p 8222:8222 nats:2.10 -js
 ```
 
-3. Start backend:
+2. Start backend:
 ```bash
 cd via-backend
 go mod tidy
-go run ./cmd/server
+STORE_BACKEND=nats go run ./cmd/gateway
 ```
 
 ## Environment
 - `LISTEN_ADDR` default `:9090`
 - `NATS_URL` default `nats://127.0.0.1:4222`
+- `GOOGLE_AUTH_CLIENT_IDS` comma-separated Google OAuth client IDs allowed for `/api/v1/auth/google`
+
+Example:
+
+```bash
+export GOOGLE_AUTH_CLIENT_IDS=your-web-client-id.apps.googleusercontent.com
+```
 
 ## API examples
 
@@ -139,3 +143,71 @@ Owner approval:
 curl "http://localhost:9090/api/v1/join-requests?fleet_id=school-west&status=pending"
 curl -X POST http://localhost:9090/api/v1/join-requests/<join_request_id>/approve
 ```
+
+## Routes, Services & Schedules
+
+The gateway exposes a small PoC API for the admin app to build route libraries, define passenger-facing services, and attach schedules.
+
+### Run locally with PostgreSQL
+
+```bash
+cd via-backend
+./scripts/run-local-postgres.sh
+```
+
+This starts a Postgres container (if not already running), applies migrations, and runs the gateway on `:9090` with auth disabled and a demo fleet (`school-west`) seeded.
+
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/routes?fleet_id={fleet_id}` | List active routes with stops |
+| POST | `/api/v1/routes?fleet_id={fleet_id}` | Create a route with ordered stops |
+| GET | `/api/v1/services?fleet_id={fleet_id}` | List active services |
+| POST | `/api/v1/services?fleet_id={fleet_id}` | Create a service (service number is generated server-side) |
+| GET | `/api/v1/services/{id}` | Get a single service |
+| PATCH | `/api/v1/services/{id}` | Update service-owned fields |
+| GET | `/api/v1/services/{id}/route-schedules` | List schedules for a service |
+| POST | `/api/v1/services/{id}/route-schedules` | Add a route schedule to a service |
+| PATCH | `/api/v1/services/{id}/route-schedules/{schedule_id}` | Update a schedule |
+| DELETE | `/api/v1/services/{id}/route-schedules/{schedule_id}` | Remove a schedule |
+
+### Example flow
+
+Create a route:
+```bash
+curl -X POST "http://localhost:9090/api/v1/routes?fleet_id=school-west" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Kadawatha - Colombo",
+    "route_number": "R-001",
+    "description": "Morning school run",
+    "stops": [
+      {"name": "Kadawatha Junction", "stop_order": 0, "latitude": 6.9901, "longitude": 79.9497},
+      {"name": "Kelaniya", "stop_order": 1, "latitude": 6.9556, "longitude": 79.9218},
+      {"name": "Colombo Fort", "stop_order": 2, "latitude": 6.9271, "longitude": 79.8612}
+    ]
+  }'
+```
+
+Create a service:
+```bash
+curl -X POST "http://localhost:9090/api/v1/services?fleet_id=school-west" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Colombo North School Transport"}'
+```
+
+Attach a schedule (replace `{service_id}` and `{route_id}` with the returned IDs):
+```bash
+curl -X POST "http://localhost:9090/api/v1/services/{service_id}/route-schedules" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "route_id": "{route_id}",
+    "label": "Morning - Kadawatha",
+    "start_time": "06:00",
+    "end_time": "07:20",
+    "active_days": [1, 2, 3, 4, 5],
+    "effective_from": "2026-08-01"
+  }'
+```
+

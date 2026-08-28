@@ -21,6 +21,12 @@ const (
 	demoDriverPassword    = "Demo@123456"
 	demoDriverDisplayName = "Kamal Perera Prime"
 	demoDriverPhone       = "+94770001122"
+
+	demoOwnerID          = "owner_demo_001"
+	demoOwnerEmail       = "demo.owner@via.local"
+	demoOwnerPassword    = "Demo@123456"
+	demoOwnerDisplayName = "Nimal Perera"
+	demoOwnerPhone       = "+94771112233"
 )
 
 // EnsureDemoPassenger provisions a stable passenger account for local demo and
@@ -186,6 +192,89 @@ func EnsureDemoDriver(
 	}
 	if err := store.UpdateUser(ctx, user); err != nil {
 		return fmt.Errorf("update demo driver: %w", err)
+	}
+	return nil
+}
+
+// EnsureDemoOwner provisions a stable owner account linked to the demo fleet.
+func EnsureDemoOwner(
+	ctx context.Context,
+	store UserStore,
+	fleetID string,
+) error {
+	now := time.Now().UTC()
+
+	hash, err := bcrypt.GenerateFromPassword(
+		[]byte(demoOwnerPassword),
+		bcrypt.DefaultCost,
+	)
+	if err != nil {
+		return fmt.Errorf("hash demo owner password: %w", err)
+	}
+
+	user, err := store.GetUserByEmail(ctx, demoOwnerEmail)
+	if err != nil {
+		user = &User{
+			ID:           demoOwnerID,
+			Email:        demoOwnerEmail,
+			PasswordHash: string(hash),
+			DisplayName:  demoOwnerDisplayName,
+			Phone:        demoOwnerPhone,
+			Role:         "owner",
+			FleetID:      fleetID,
+			IsActive:     true,
+			CreatedAt:    now,
+			UpdatedAt:    now,
+			LastLoginAt:  now,
+		}
+		if err := store.CreateUser(ctx, user); err != nil {
+			return fmt.Errorf("create demo owner: %w", err)
+		}
+		return nil
+	}
+
+	changed := false
+	if strings.TrimSpace(user.DisplayName) != demoOwnerDisplayName {
+		user.DisplayName = demoOwnerDisplayName
+		changed = true
+	}
+	if strings.TrimSpace(user.Phone) != demoOwnerPhone {
+		user.Phone = demoOwnerPhone
+		changed = true
+	}
+	if user.Role != "owner" {
+		user.Role = "owner"
+		changed = true
+	}
+	if fleetID != "" && user.FleetID != fleetID {
+		user.FleetID = fleetID
+		changed = true
+	}
+	if !user.IsActive {
+		user.IsActive = true
+		changed = true
+	}
+	if bcrypt.CompareHashAndPassword(
+		[]byte(user.PasswordHash),
+		[]byte(demoOwnerPassword),
+	) != nil {
+		user.PasswordHash = string(hash)
+		changed = true
+	}
+
+	if !changed {
+		return nil
+	}
+
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = now
+	}
+	user.UpdatedAt = now
+	if user.LastLoginAt.IsZero() {
+		user.LastLoginAt = now
+	}
+	if err := store.UpdateUser(ctx, user); err != nil {
+		return fmt.Errorf("update demo owner: %w", err)
 	}
 	return nil
 }

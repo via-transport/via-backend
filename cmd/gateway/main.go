@@ -5,7 +5,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -13,19 +15,31 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"via-backend/internal/appcache"
 	"via-backend/internal/auth"
 	"via-backend/internal/authsvc"
 	"via-backend/internal/cache"
+	calendarssvc "via-backend/internal/calendarssvc"
+	crewsvc "via-backend/internal/crewsvc"
 	"via-backend/internal/config"
 	"via-backend/internal/database"
 	"via-backend/internal/fleetsvc"
+	"via-backend/internal/logx"
+	vehicledocssvc "via-backend/internal/vehicledocssvc"
 	"via-backend/internal/messaging"
 	"via-backend/internal/notifysvc"
+	"via-backend/internal/opsvc"
 	"via-backend/internal/requestsvc"
+	"via-backend/internal/routesvc"
+	runssvc "via-backend/internal/runssvc"
 	viasentry "via-backend/internal/sentry"
+	maintenancesvc "via-backend/internal/maintenancesvc"
+	vehiclelogssvc "via-backend/internal/vehiclelogssvc"
 	"via-backend/internal/server"
 	"via-backend/internal/service"
+	"via-backend/internal/servicesvc"
 	"via-backend/internal/subsvc"
 	"via-backend/internal/tenantsvc"
 	"via-backend/internal/tracing"
@@ -34,6 +48,16 @@ import (
 func main() {
 	// 1. Configuration (immutable, from env)
 	cfg := config.Load()
+	logx.Configure(cfg.LogLevel)
+	slog.Info(
+		"gateway startup",
+		"environment", cfg.Environment,
+		"release", cfg.Release,
+		"log_level", cfg.LogLevel,
+		"listen_addr", cfg.ListenAddr,
+		"store_backend", cfg.StoreBackend,
+		"auth_enabled", cfg.AuthEnabled,
+	)
 
 	// 2. Distributed tracing (OpenTelemetry)
 	tracingProvider, err := tracing.Init(tracing.Config{
@@ -74,6 +98,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("[main] %v", err)
 	}
+	eventSnapshotKV, err := broker.ProvisionKVWithConfig(
+		cfg.EventSnapshotBucket,
+		"Last published realtime event per fleet/vehicle",
+		1,
+		cfg.SnapshotMaxAge,
+	)
+	if err != nil {
+		log.Fatalf("[main] %v", err)
+	}
 
 	// 4b. Build service stores (NATS KV or PostgreSQL).
 	// NOTE: caches are created before stores since NATS branch needs appCache.
@@ -94,6 +127,15 @@ func main() {
 	var subStore subsvc.SubStore
 	var tenantStore tenantsvc.Store
 	var driverRequestStore requestsvc.Store
+	var operationStore opsvc.Store
+	var routeStore routesvc.Store
+	var serviceStore servicesvc.Store
+	var runsStore runssvc.Store
+	var calendarsStore calendarssvc.Store
+	var crewStore *crewsvc.PGStore
+	var vehicleLogsStore *vehiclelogssvc.PGStore
+	var maintenanceStore *maintenancesvc.PGStore
+	var vehicleDocsStore *vehicledocssvc.PGStore
 
 	if cfg.StoreBackend == "nats" {
 		log.Println("[main] store backend: NATS KV")
@@ -137,12 +179,41 @@ func main() {
 		if err != nil {
 			log.Fatalf("[main] %v", err)
 		}
+		operationsKV, err := broker.ProvisionKV("VIA_OPERATIONS", "Async command operations")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		routesKV, err := broker.ProvisionKV("VIA_ROUTES", "Fleet routes")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		servicesKV, err := broker.ProvisionKV("VIA_SERVICES", "Fleet services")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		runsKV, err := broker.ProvisionKV("VIA_SERVICE_RUNS", "Generated service runs")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
+		calendarsKV, err := broker.ProvisionKV("VIA_CALENDARS", "Fleet calendars")
+		if err != nil {
+			log.Fatalf("[main] %v", err)
+		}
 		authStore = authsvc.NewStore(usersKV, emailsKV)
 		fleetStore = fleetsvc.NewStore(vehiclesKV, driversKV, eventsKV, noticesKV, appCache)
 		notifyStore = notifysvc.NewStore(notificationsKV)
 		subStore = subsvc.NewStore(subscriptionsKV)
 		tenantStore = tenantsvc.NewStore(tenantsKV)
 		driverRequestStore = requestsvc.NewStore(driverRequestsKV)
+		operationStore = opsvc.NewStore(operationsKV)
+		routeStore = routesvc.NewMemoryStore()
+		serviceStore = servicesvc.NewMemoryStore()
+		runsStore = runssvc.NewMemoryStore()
+		calendarsStore = calendarssvc.NewMemoryStore()
+		_ = routesKV
+		_ = servicesKV
+		_ = runsKV
+		_ = calendarsKV
 	} else {
 		log.Println("[main] store backend: PostgreSQL")
 		pgCfg := database.ConfigFromEnv()
@@ -160,6 +231,15 @@ func main() {
 		subStore = subsvc.NewPGStore(pgPool)
 		tenantStore = tenantsvc.NewPGStore(pgPool)
 		driverRequestStore = requestsvc.NewPGStore(pgPool)
+		operationStore = opsvc.NewPGStore(pgPool)
+		routeStore = routesvc.NewPGStore(pgPool)
+		serviceStore = servicesvc.NewPGStore(pgPool)
+		runsStore = runssvc.NewPGStore(pgPool)
+		calendarsStore = calendarssvc.NewPGStore(pgPool)
+		crewStore = crewsvc.NewPGStore(pgPool)
+		vehicleLogsStore = vehiclelogssvc.NewPGStore(pgPool)
+		maintenanceStore = maintenancesvc.NewPGStore(pgPool)
+		vehicleDocsStore = vehicledocssvc.NewPGStore(pgPool)
 	}
 
 	tenantPolicy := tenantsvc.NewPolicy(tenantStore)
@@ -178,12 +258,15 @@ func main() {
 		if err := authsvc.EnsureDemoDriver(seedFleetCtx, authStore, cfg.SeedDemoFleetID); err != nil {
 			log.Printf("[main] demo driver seed warning: %v", err)
 		}
+		if err := authsvc.EnsureDemoOwner(seedFleetCtx, authStore, cfg.SeedDemoFleetID); err != nil {
+			log.Printf("[main] demo owner seed warning: %v", err)
+		}
 		seedFleetCancel()
 	}
 
 	// 6. Services
 	gpsSvc := service.NewGPSService(broker, gpsCache, kv, cfg)
-	eventSvc := service.NewEventService(broker)
+	eventSvc := service.NewEventService(broker, eventSnapshotKV)
 
 	// Seed GPS cache from KV (restart-safe recovery)
 	seedCtx, seedCancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -203,29 +286,82 @@ func main() {
 	authHandler.SetUserIDFunc(func(r *http.Request) string {
 		return auth.IdentityFromContext(r.Context()).UserID
 	})
+	authHandler.SetOwnerProvisioner(authsvc.NewOwnerAccountRegistrar(authStore, tenantStore))
+	authHandler.SetGoogleAudiences(strings.Split(cfg.GoogleAuthClientIDs, ","))
 
 	tenantHandler := tenantsvc.NewHandler(tenantStore, tenantPolicy)
 
-	fleetHandler := fleetsvc.NewHandler(fleetStore, broker, tenantPolicy)
+	fleetHandler := fleetsvc.NewHandler(
+		fleetStore,
+		broker,
+		tenantPolicy,
+		operationStore,
+		notifyStore,
+		authStore,
+	)
+	if err := fleetHandler.SubscribeCommands(); err != nil {
+		log.Fatalf("[main] subscribe fleet commands: %v", err)
+	}
 
 	notifyHandler := notifysvc.NewHandler(notifyStore, broker)
 	notifyHandler.SubscribeNATS(broker)                  // cross-instance notification delivery
 	notifyHandler.SubscribeFleetEvents(broker, subStore) // event → notification pipeline
 
-	subHandler := subsvc.NewHandler(subStore, tenantPolicy)
-	requestHandler := requestsvc.NewHandler(driverRequestStore, fleetStore)
+	opsHandler := opsvc.NewHandler(operationStore)
+	subHandler := subsvc.NewHandler(
+		subStore,
+		tenantPolicy,
+		broker,
+		operationStore,
+		authStore,
+		newSubNotifyFunc(notifyStore, broker),
+	)
+	requestHandler := requestsvc.NewHandler(
+		driverRequestStore,
+		fleetStore,
+		broker,
+		operationStore,
+		notifyStore,
+		authStore,
+	)
+	if err := subHandler.SubscribeCommands(); err != nil {
+		log.Fatalf("[main] subscribe join requests: %v", err)
+	}
+	if err := requestHandler.SubscribeCommands(); err != nil {
+		log.Fatalf("[main] subscribe driver requests: %v", err)
+	}
+
+	routesHandler := routesvc.NewHandler(routeStore)
+	servicesHandler := servicesvc.NewHandler(serviceStore)
+	runsHandler := runssvc.NewHandler(runsStore)
+	calendarsHandler := calendarssvc.NewHandler(calendarsStore)
+	crewHandler := crewsvc.NewHandler(crewStore)
+	vehicleLogsHandler := vehiclelogssvc.NewHandler(vehicleLogsStore)
+	maintenanceHandler := maintenancesvc.NewHandler(maintenanceStore)
+	vehicleDocsHandler := vehicledocssvc.NewHandler(vehicleDocsStore)
 
 	// 7. Auth / RBAC
 	authCfg := auth.MiddlewareConfig{
 		Enabled:   cfg.AuthEnabled,
 		JWTSecret: cfg.JWTSecret,
 		APIKeys:   parseAPIKeys(cfg.AuthAPIKeys),
-		SkipPaths: []string{"/healthz", "/debug/", "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh", "/api/v1/auth/forgot-password"},
+		SkipPaths: []string{
+			"/healthz",
+			"/debug/",
+			"/openapi.yaml",
+			"/docs",
+			"/api/v1/auth/login",
+			"/api/v1/auth/register",
+			"/api/v1/auth/refresh",
+			"/api/v1/auth/forgot-password",
+			"/api/v1/auth/users",
+			"/api/v1/public/tenants",
+		},
 	}
 
 	// 8. HTTP server
 	srv := server.New(cfg, gpsSvc, eventSvc, broker, gpsCache, appCache, authCfg,
-		authHandler, tenantHandler, tenantPolicy, fleetHandler, notifyHandler, requestHandler, subHandler)
+		authHandler, tenantHandler, tenantPolicy, fleetStore, fleetHandler, notifyHandler, opsHandler, requestHandler, routesHandler, servicesHandler, runsHandler, calendarsHandler, crewHandler, vehicleLogsHandler, maintenanceHandler, vehicleDocsHandler, subHandler)
 
 	go func() {
 		if err := srv.Start(); err != nil {
@@ -272,4 +408,47 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// newSubNotifyFunc creates a subsvc.NotifyFunc that persists a notification
+// and pushes it to the target user via NATS (for WebSocket delivery).
+func newSubNotifyFunc(store notifysvc.NotifStore, broker *messaging.Broker) subsvc.NotifyFunc {
+	return func(ctx context.Context, userID, fleetID, vehicleID, notifType, title, body string, data map[string]string) {
+		if store == nil || userID == "" {
+			return
+		}
+		n := &notifysvc.Notification{
+			ID:        uuid.NewString(),
+			UserID:    userID,
+			FleetID:   fleetID,
+			VehicleID: vehicleID,
+			Type:      notifType,
+			Title:     title,
+			Body:      body,
+			Data:      data,
+			IsRead:    false,
+			CreatedAt: time.Now().UTC(),
+		}
+		if err := store.Put(ctx, n); err != nil {
+			log.Printf("[subsvc-notify] store notification for %s: %v", userID, err)
+			return
+		}
+
+		unread, _ := store.CountUnread(ctx, userID)
+		payload := notifysvc.NotificationPayload{
+			Action:       "new",
+			Notification: n,
+			UnreadCount:  unread,
+		}
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return
+		}
+		if broker != nil {
+			subject := "notify." + userID
+			if pubErr := broker.Publish(subject, raw); pubErr != nil {
+				log.Printf("[subsvc-notify] publish notification %s: %v", subject, pubErr)
+			}
+		}
+	}
 }
